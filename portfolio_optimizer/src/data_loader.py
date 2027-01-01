@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+import numpy as np
 
 import pandas as pd
 import yfinance as yf
@@ -52,3 +56,33 @@ def get_data(
         raise ValueError("Price data contains no complete observations.")
 
     return prices, asset_list
+
+
+@dataclass(frozen=True)
+class UnderlyingInputs:
+    price: float
+    annualized_volatility: float
+    price_date: date
+    observations: int
+
+
+def get_underlying_inputs(ticker: str, as_of: date) -> UnderlyingInputs:
+    """Estimate volatility from one year of daily closing prices."""
+    prices, _ = get_data(
+        assets=[ticker],
+        start=(as_of - timedelta(days=365)).isoformat(),
+        end=(as_of + timedelta(days=1)).isoformat(),
+    )
+    close = prices[ticker].sort_index().dropna()
+    if len(close) < 21 or not np.isfinite(close).all() or (close <= 0).any():
+        raise ValueError(f"{ticker}: at least 21 valid positive closing prices required.")
+    log_returns = np.log(close).diff().dropna()
+    volatility = float(log_returns.std() * np.sqrt(252))
+    if not np.isfinite(volatility) or volatility <= 0:
+        raise ValueError(f"{ticker}: historical volatility could not be estimated.")
+    return UnderlyingInputs(
+        price=float(close.iloc[-1]),
+        annualized_volatility=volatility,
+        price_date=pd.Timestamp(close.index[-1]).date(),
+        observations=len(log_returns),
+    )

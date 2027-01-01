@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date
+
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -8,7 +10,7 @@ import matplotlib.pyplot as plt
 from src.black_scholes import calculate_option_prices
 
 from src.assets_catalog import ASSET_CATALOG, DEFAULT_ASSETS
-from src.data_loader import get_data
+from src.data_loader import get_data, get_underlying_inputs
 from src.monte_carlo import (
     max_sharpe_portfolio,
     simulate_portfolios,
@@ -18,15 +20,25 @@ from src.optimizer import (
     minimum_volatility_portfolio,
 )
 from src.portfolio import (
+    TRADING_DAYS,
     annualized_statistics,
     calculate_returns,
 )
 from src.visualization import (
-    plot_simulation,
     plot_efficient_frontier,
-    plot_monte_carlo_returns)
+)
 from src.portfolio import (portfolio_return_series,
                            calculate_risk_report)
+
+def asset_label(ticker: str) -> str:
+    asset = ASSET_CATALOG[ticker]
+    return f"{ticker} — {asset['name']} ({asset['sector']})"
+
+
+@st.cache_data(ttl=900)
+def load_underlying(ticker: str, as_of: date):
+    return get_underlying_inputs(ticker, as_of)
+
 
 @st.cache_data
 def load_portfolio_data(
@@ -115,6 +127,11 @@ selected_page = st.sidebar.radio(
 )
 
 
+# Preserve shared portfolio settings when visiting the option-pricing page.
+for key in ("portfolio_assets", "portfolio_rate", "portfolio_simulations"):
+    if key in st.session_state:
+        st.session_state[key] = st.session_state[key]
+
 if selected_page in ("Portfolio", "Risk Management"):
     with st.sidebar:
         st.subheader("Portfolio Settings")
@@ -123,10 +140,7 @@ if selected_page in ("Portfolio", "Risk Management"):
             "Assets",
             options=sorted(ASSET_CATALOG),
             default=DEFAULT_ASSETS,
-            format_func=lambda ticker: (
-                f"{ticker} — {ASSET_CATALOG[ticker]['name']} "
-                f"({ASSET_CATALOG[ticker]['sector']})"
-            ),
+            format_func=asset_label,
             key="portfolio_assets",
         )
 
@@ -137,6 +151,7 @@ if selected_page in ("Portfolio", "Risk Management"):
             value=0.02,
             step=0.005,
             format="%.3f",
+            key="portfolio_rate",
         )
 
         number_of_simulations = st.number_input(
@@ -145,6 +160,7 @@ if selected_page in ("Portfolio", "Risk Management"):
             max_value=100_000,
             value=10_000,
             step=1_000,
+            key="portfolio_simulations",
         )
 
     if len(selected_assets) < 2:
@@ -374,6 +390,7 @@ if selected_page == "Portfolio":
         minimum_volatility=minimum_volatility,
     )
     st.pyplot(frontier_figure, width = "stretch")
+    plt.close(frontier_figure)
 
 
 
@@ -382,61 +399,156 @@ if selected_page == "Portfolio":
 
 
 elif selected_page == "Risk Management":
-
     st.header("Risk Management")
 
-    portfolio_returns = portfolio_return_series(
-        returns,
-        best_portfolio.weights,
+    portfolio_type = st.sidebar.selectbox(
+        "Portfolio to analyze",
+        ["Maximum Sharpe", "Minimum Volatility", "Equal Weight"],
     )
+    weights = {
+        "Maximum Sharpe": best_portfolio.weights,
+        "Minimum Volatility": minimum_volatility.weights,
+        "Equal Weight": np.full(len(assets), 1 / len(assets)),
+    }[portfolio_type]
+
+    portfolio_returns = portfolio_return_series(returns, weights)
+    if len(portfolio_returns) < 20 or portfolio_returns.std() <= 0:
+        st.warning("At least 20 non-constant daily returns are required for risk analysis.")
+        st.stop()
 
     risk_report = calculate_risk_report(
-        portfolio_returns
+        portfolio_returns, simulations=int(number_of_simulations), seed=42
     )
 
-    st.subheader("Portfolio Risk Report")
-    st.write(risk_report)
+    st.caption(
+        f"{portfolio_type} · {len(assets)} assets · "
+        f"{len(portfolio_returns):,} daily observations · "
+        f"{portfolio_returns.index[0]:%d %b %Y} – {portfolio_returns.index[-1]:%d %b %Y}"
+    )
 
+    wealth = (1 + portfolio_returns).cumprod()
+    drawdown = wealth / wealth.cummax().clip(lower=1.0) - 1
+    risk_metrics = st.columns(4)
+    risk_metrics[0].metric("Annualized Volatility", f"{risk_report.volatility * np.sqrt(TRADING_DAYS):.2%}")
+    risk_metrics[1].metric("Historical VaR (95%)", f"{-risk_report.historical_var_95:.2%}")
+    risk_metrics[2].metric("Historical CVaR (95%)", f"{-risk_report.cvar_95:.2%}")
+    risk_metrics[3].metric("Maximum Drawdown", f"{drawdown.min():.2%}")
+
+    st.subheader("Value at Risk and Expected Shortfall")
+    st.caption("One-day estimates in percent of portfolio value. Positive values indicate losses.")
+    risk_table = pd.DataFrame([
+        ("Historical VaR", -risk_report.historical_var_95, -risk_report.historical_var_99),
+        ("Normal VaR", -risk_report.parametric_var_95, -risk_report.parametric_var_99),
+        ("Student-t VaR", -risk_report.student_var_95, -risk_report.student_var_99),
+        ("Monte Carlo Normal VaR", -risk_report.monte_carlo_var_95, -risk_report.monte_carlo_var_99),
+        ("Monte Carlo Student-t VaR", -risk_report.monte_carlo_student_var_95, -risk_report.monte_carlo_student_var_99),
+        ("Historical CVaR", -risk_report.cvar_95, -risk_report.cvar_99),
+    ], columns=["Method", "95%", "99%"])
+    st.dataframe(
+        risk_table.style.format({"95%": "{:.2%}", "99%": "{:.2%}"}),
+        hide_index=True,
+        width="stretch",
+    )
+
+    left, right = st.columns(2)
+    with left:
+        st.subheader("Daily Return Distribution")
+        fig, ax = plt.subplots(figsize=(7, 4))
+        ax.hist(portfolio_returns * 100, bins=40, color="#4676a9", alpha=0.8)
+        ax.axvline(risk_report.historical_var_95 * 100, color="#e05a47", linestyle="--", label="95% VaR")
+        ax.axvline(risk_report.historical_var_99 * 100, color="#8c2c39", linestyle="--", label="99% VaR")
+        ax.set(xlabel="Daily return (%)", ylabel="Frequency")
+        ax.legend()
+        fig.tight_layout()
+        st.pyplot(fig)
+        plt.close(fig)
+    with right:
+        st.subheader("Historical Drawdown")
+        st.line_chart(drawdown.mul(100).rename("Drawdown (%)"))
+        st.caption("Constant-weight portfolio, rebalanced daily in the historical calculation.")
+
+    st.subheader("Portfolio Composition")
+    composition = pd.DataFrame({
+        "Asset": assets,
+        "Name": [ASSET_CATALOG[ticker]["name"] for ticker in assets],
+        "Sector": [ASSET_CATALOG[ticker]["sector"] for ticker in assets],
+        "Weight": weights,
+    })
+    st.dataframe(composition.style.format({"Weight": "{:.2%}"}), hide_index=True, width="stretch")
+
+    with st.expander("Return statistics and asset correlations"):
+        stats = st.columns(3)
+        stats[0].metric("Mean daily return", f"{risk_report.mean:.3%}")
+        stats[1].metric("Skewness", f"{risk_report.skewness:.2f}")
+        stats[2].metric("Excess kurtosis", f"{risk_report.kurtosis:.2f}")
+        st.dataframe(returns.corr().style.format("{:.2f}"), width="stretch")
 
 
 elif selected_page == "Option Pricing":
-
     st.header("Black-Scholes Option Pricing")
+    st.caption("European options, no dividends. Prices are theoretical model values, not market quotes.")
+
+    with st.sidebar:
+        st.subheader("Option Settings")
+        input_mode = st.radio("Input source", ["Asset Catalog", "Manual"])
+        if input_mode == "Asset Catalog":
+            ticker = st.selectbox("Underlying", sorted(ASSET_CATALOG), format_func=asset_label)
+
+    if input_mode == "Asset Catalog":
+        try:
+            snapshot = load_underlying(ticker, date.today())
+        except (ValueError, KeyError, RuntimeError) as error:
+            st.error(f"Market data unavailable: {error}")
+            st.info("Select another underlying or switch to Manual inputs.")
+            st.stop()
+        st.subheader(asset_label(ticker))
+        spot, vol = st.columns(2)
+        spot.metric("Last available close", f"{snapshot.price:.2f}")
+        vol.metric("Historical annualized volatility", f"{snapshot.annualized_volatility:.2%}")
+        st.caption(
+            f"Closing price from {snapshot.price_date:%d %b %Y}; "
+            f"{snapshot.observations} daily log returns over the trailing year. "
+            "Historical volatility (unadjusted closes) is not implied volatility. "
+            "All prices are in the underlying's quote currency."
+        )
+        price_default = round(snapshot.price, 2)
+        strike_default = price_default
+        volatility_default = round(snapshot.annualized_volatility, 4)
+        input_key = ticker
+    else:
+        price_default, strike_default, volatility_default = 100.0, 110.0, 0.20
+        input_key = "manual"
 
     col1, col2 = st.columns(2)
-
     with col1:
-
         stock_price = st.number_input(
-            "Stock Price",
-            min_value=1.0,
-            value=100.0,
+            "Underlying Price",
+            min_value=0.0001,
+            value=max(price_default, 0.0001),
+            format="%.4f",
+            key=f"option_spot_{input_key}",
         )
-
         strike_price = st.number_input(
             "Strike Price",
-            min_value=1.0,
-            value=110.0,
+            min_value=0.0001,
+            value=max(strike_default, 0.0001),
+            format="%.4f",
+            key=f"option_strike_{input_key}",
         )
-
         maturity = st.number_input(
             "Time to Maturity (Years)",
             min_value=0.01,
             value=1.0,
         )
-
     with col2:
-
-        risk_free_rate = st.number_input(
-            "Risk Free Rate",
-            min_value=0.0,
-            value=0.02,
-        )
-
+        risk_free_rate = st.number_input("Risk Free Rate", min_value=0.0, value=0.02, format="%.3f")
         volatility = st.number_input(
             "Volatility",
-            min_value=0.01,
-            value=0.20,
+            min_value=0.0001,
+            value=max(volatility_default, 0.0001),
+            format="%.4f",
+            help="Annualized volatility in decimal form; 0.20 = 20%.",
+            key=f"option_volatility_{input_key}",
         )
 
     result = calculate_option_prices(stock_price, strike_price, risk_free_rate, maturity, volatility)
@@ -513,7 +625,7 @@ elif selected_page == "Option Pricing":
         Vega = ∂V / ∂σ
         """
     )
-    g4.metric("", f"{result.vega:.2f}")
+    g4.metric("Per 1 percentage point", f"{result.vega / 100:.4f}")
 
 
 
@@ -526,7 +638,7 @@ elif selected_page == "Option Pricing":
     
         Formula:
     
-        Θ = ∂C / ∂T
+        Θ = −∂C / ∂T
     
         Interpretation:
     
@@ -550,7 +662,7 @@ elif selected_page == "Option Pricing":
     
         Formula:
     
-        Θ = ∂P / ∂T
+        Θ = −∂P / ∂T
     
         Interpretation:
     
@@ -583,8 +695,8 @@ elif selected_page == "Option Pricing":
     )
 
     g7.metric(
-        "",
-        f"{result.rho_call:.2f}"
+        "Per 1 percentage point",
+        f"{result.rho_call / 100:.4f}"
     )
 
 
@@ -606,6 +718,21 @@ elif selected_page == "Option Pricing":
     )
 
     g8.metric(
-        "",
-        f"{result.rho_put:.2f}"
+        "Per 1 percentage point",
+        f"{result.rho_put / 100:.4f}"
     )
+
+
+    st.subheader("Option Price Sensitivity")
+    st.caption("Option values versus underlying price, with strike, maturity, rate and volatility held constant.")
+    spot_grid = np.linspace(stock_price * 0.5, stock_price * 1.5, 101)
+    scenario_prices = [
+        calculate_option_prices(float(spot), strike_price, risk_free_rate, maturity, volatility)
+        for spot in spot_grid
+    ]
+    sensitivity = pd.DataFrame({
+        "Underlying price": spot_grid,
+        "Call": [scenario.call_option_price for scenario in scenario_prices],
+        "Put": [scenario.put_option_price for scenario in scenario_prices],
+    })
+    st.line_chart(sensitivity, x="Underlying price", y=["Call", "Put"])
