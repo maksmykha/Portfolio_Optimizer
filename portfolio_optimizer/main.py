@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import argparse
+
+from src.assets_catalog import ASSET_CATALOG, DEFAULT_ASSETS
 from src.data_loader import get_data
 from src.monte_carlo import max_sharpe_portfolio, simulate_portfolios
 from src.optimizer import efficient_frontier, minimum_volatility_portfolio
@@ -48,7 +51,19 @@ def print_weights(
 
 
 def main() -> None:
-    prices, assets = get_data()
+    parser = argparse.ArgumentParser(description="Portfolio optimization")
+    parser.add_argument(
+        "--assets",
+        nargs="+",
+        type=str.upper,
+        choices=sorted(ASSET_CATALOG),
+        default=DEFAULT_ASSETS,
+        help="Ticker symbols from the asset catalog",
+    )
+    args = parser.parse_args()
+    if len(set(args.assets)) < 2:
+        parser.error("Select at least two different assets.")
+    prices, assets = get_data(assets=args.assets)
 
     returns = calculate_returns(prices)
     mean_returns, covariance = annualized_statistics(returns)

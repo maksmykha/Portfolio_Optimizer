@@ -5,7 +5,7 @@ from collections.abc import Sequence
 import pandas as pd
 import yfinance as yf
 
-DEFAULT_ASSETS = ["VT", "QQQ", "BND", "GLD"]
+from .assets_catalog import DEFAULT_ASSETS
 
 
 def get_data(
@@ -15,6 +15,10 @@ def get_data(
 ) -> tuple[pd.DataFrame, list[str]]:
     """Download closing prices for the selected assets."""
     asset_list = list(assets)
+    if not asset_list:
+        raise ValueError("Select at least one asset.")
+    if len(set(asset_list)) != len(asset_list):
+        raise ValueError("Asset symbols must be unique.")
 
     data = yf.download(
         asset_list,
@@ -31,6 +35,15 @@ def get_data(
 
     if isinstance(prices, pd.Series):
         prices = prices.to_frame(name=asset_list[0])
+
+    missing_assets = [
+        asset for asset in asset_list
+        if asset not in prices.columns or prices[asset].dropna().empty
+    ]
+    if missing_assets:
+        raise ValueError(
+            "No closing prices available for: " + ", ".join(missing_assets)
+        )
 
     prices = prices.loc[:, asset_list]
     prices = prices.dropna(how="all").ffill().dropna()

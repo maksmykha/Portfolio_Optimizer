@@ -1,0 +1,142 @@
+DEFAULT_ASSETS = ["VT", "QQQ", "BND", "GLD"]
+
+ASSET_CATALOG = {
+    # Funds (previous default portfolio)
+    "VT": {"name": "Vanguard Total World Stock ETF", "sector": "Equity ETF"},
+    "QQQ": {"name": "Invesco QQQ Trust", "sector": "Equity ETF"},
+    "BND": {"name": "Vanguard Total Bond Market ETF", "sector": "Bond ETF"},
+    "GLD": {"name": "SPDR Gold Shares", "sector": "Commodity ETF"},
+
+    # Technology
+    "AAPL": {"name": "Apple Inc.", "sector": "Technology"},
+    "MSFT": {"name": "Microsoft Corporation", "sector": "Technology"},
+    "NVDA": {"name": "NVIDIA Corporation", "sector": "Technology"},
+    "AVGO": {"name": "Broadcom Inc.", "sector": "Technology"},
+    "AMD": {"name": "Advanced Micro Devices Inc.", "sector": "Technology"},
+    "INTC": {"name": "Intel Corporation", "sector": "Technology"},
+    "QCOM": {"name": "Qualcomm Inc.", "sector": "Technology"},
+    "TXN": {"name": "Texas Instruments Inc.", "sector": "Technology"},
+    "ORCL": {"name": "Oracle Corporation", "sector": "Technology"},
+    "IBM": {"name": "IBM Corporation", "sector": "Technology"},
+    "CRM": {"name": "Salesforce Inc.", "sector": "Technology"},
+    "ADBE": {"name": "Adobe Inc.", "sector": "Technology"},
+    "CSCO": {"name": "Cisco Systems Inc.", "sector": "Technology"},
+    "SAP": {"name": "SAP SE", "sector": "Technology"},
+    "NOW": {"name": "ServiceNow Inc.", "sector": "Technology"},
+    "SHOP": {"name": "Shopify Inc.", "sector": "Technology"},
+    "SNOW": {"name": "Snowflake Inc.", "sector": "Technology"},
+    "ZM": {"name": "Zoom Communications Inc.", "sector": "Technology"},
+
+    # Financial Services
+    "JPM": {"name": "JPMorgan Chase & Co.", "sector": "Financial Services"},
+    "BAC": {"name": "Bank of America Corporation", "sector": "Financial Services"},
+    "WFC": {"name": "Wells Fargo & Company", "sector": "Financial Services"},
+    "GS": {"name": "Goldman Sachs Group Inc.", "sector": "Financial Services"},
+    "MS": {"name": "Morgan Stanley", "sector": "Financial Services"},
+    "C": {"name": "Citigroup Inc.", "sector": "Financial Services"},
+    "V": {"name": "Visa Inc.", "sector": "Financial Services"},
+    "MA": {"name": "Mastercard Incorporated", "sector": "Financial Services"},
+    "BLK": {"name": "BlackRock Inc.", "sector": "Financial Services"},
+
+    # Healthcare
+    "JNJ": {"name": "Johnson & Johnson", "sector": "Healthcare"},
+    "UNH": {"name": "UnitedHealth Group Inc.", "sector": "Healthcare"},
+    "LLY": {"name": "Eli Lilly and Company", "sector": "Healthcare"},
+    "MRK": {"name": "Merck & Co. Inc.", "sector": "Healthcare"},
+    "PFE": {"name": "Pfizer Inc.", "sector": "Healthcare"},
+    "ABBV": {"name": "AbbVie Inc.", "sector": "Healthcare"},
+    "AMGN": {"name": "Amgen Inc.", "sector": "Healthcare"},
+    "TMO": {"name": "Thermo Fisher Scientific Inc.", "sector": "Healthcare"},
+    "ABT": {"name": "Abbott Laboratories", "sector": "Healthcare"},
+
+    # Consumer Cyclical
+    "AMZN": {"name": "Amazon.com Inc.", "sector": "Consumer Cyclical"},
+    "TSLA": {"name": "Tesla Inc.", "sector": "Consumer Cyclical"},
+    "HD": {"name": "The Home Depot Inc.", "sector": "Consumer Cyclical"},
+    "LOW": {"name": "Lowe's Companies Inc.", "sector": "Consumer Cyclical"},
+    "MCD": {"name": "McDonald's Corporation", "sector": "Consumer Cyclical"},
+    "SBUX": {"name": "Starbucks Corporation", "sector": "Consumer Cyclical"},
+    "NKE": {"name": "Nike Inc.", "sector": "Consumer Cyclical"},
+    "TJX": {"name": "The TJX Companies Inc.", "sector": "Consumer Cyclical"},
+    "BKNG": {"name": "Booking Holdings Inc.", "sector": "Consumer Cyclical"},
+
+    # Consumer Defensive
+    "PG": {"name": "Procter & Gamble Co.", "sector": "Consumer Defensive"},
+    "KO": {"name": "The Coca-Cola Company", "sector": "Consumer Defensive"},
+    "PEP": {"name": "PepsiCo Inc.", "sector": "Consumer Defensive"},
+    "WMT": {"name": "Walmart Inc.", "sector": "Consumer Defensive"},
+    "COST": {"name": "Costco Wholesale Corporation", "sector": "Consumer Defensive"},
+    "CL": {"name": "Colgate-Palmolive Company", "sector": "Consumer Defensive"},
+    "MDLZ": {"name": "Mondelez International Inc.", "sector": "Consumer Defensive"},
+    "KMB": {"name": "Kimberly-Clark Corporation", "sector": "Consumer Defensive"},
+    "GIS": {"name": "General Mills Inc.", "sector": "Consumer Defensive"},
+
+    # Industrials
+    "CAT": {"name": "Caterpillar Inc.", "sector": "Industrials"},
+    "DE": {"name": "Deere & Company", "sector": "Industrials"},
+    "HON": {"name": "Honeywell International Inc.", "sector": "Industrials"},
+    "GE": {"name": "GE Aerospace", "sector": "Industrials"},
+    "RTX": {"name": "RTX Corporation", "sector": "Industrials"},
+    "LMT": {"name": "Lockheed Martin Corporation", "sector": "Industrials"},
+    "UPS": {"name": "United Parcel Service Inc.", "sector": "Industrials"},
+    "FDX": {"name": "FedEx Corporation", "sector": "Industrials"},
+    "UNP": {"name": "Union Pacific Corporation", "sector": "Industrials"},
+    "UBER": {"name": "Uber Technologies Inc.", "sector": "Industrials"},
+    "LYFT": {"name": "Lyft Inc.", "sector": "Industrials"},
+
+    # Energy
+    "XOM": {"name": "Exxon Mobil Corporation", "sector": "Energy"},
+    "CVX": {"name": "Chevron Corporation", "sector": "Energy"},
+    "COP": {"name": "ConocoPhillips", "sector": "Energy"},
+    "EOG": {"name": "EOG Resources Inc.", "sector": "Energy"},
+    "SLB": {"name": "SLB", "sector": "Energy"},
+    "OXY": {"name": "Occidental Petroleum Corporation", "sector": "Energy"},
+    "MPC": {"name": "Marathon Petroleum Corporation", "sector": "Energy"},
+    "PSX": {"name": "Phillips 66", "sector": "Energy"},
+    "VLO": {"name": "Valero Energy Corporation", "sector": "Energy"},
+
+    # Utilities
+    "NEE": {"name": "NextEra Energy Inc.", "sector": "Utilities"},
+    "DUK": {"name": "Duke Energy Corporation", "sector": "Utilities"},
+    "SO": {"name": "The Southern Company", "sector": "Utilities"},
+    "AEP": {"name": "American Electric Power Company", "sector": "Utilities"},
+    "EXC": {"name": "Exelon Corporation", "sector": "Utilities"},
+    "XEL": {"name": "Xcel Energy Inc.", "sector": "Utilities"},
+    "ED": {"name": "Consolidated Edison Inc.", "sector": "Utilities"},
+    "SRE": {"name": "Sempra", "sector": "Utilities"},
+    "PEG": {"name": "Public Service Enterprise Group Inc.", "sector": "Utilities"},
+
+    # Real Estate
+    "PLD": {"name": "Prologis Inc.", "sector": "Real Estate"},
+    "AMT": {"name": "American Tower Corporation", "sector": "Real Estate"},
+    "EQIX": {"name": "Equinix Inc.", "sector": "Real Estate"},
+    "SPG": {"name": "Simon Property Group Inc.", "sector": "Real Estate"},
+    "O": {"name": "Realty Income Corporation", "sector": "Real Estate"},
+    "PSA": {"name": "Public Storage", "sector": "Real Estate"},
+    "DLR": {"name": "Digital Realty Trust Inc.", "sector": "Real Estate"},
+    "WELL": {"name": "Welltower Inc.", "sector": "Real Estate"},
+    "VICI": {"name": "VICI Properties Inc.", "sector": "Real Estate"},
+
+    # Basic Materials
+    "LIN": {"name": "Linde plc", "sector": "Basic Materials"},
+    "APD": {"name": "Air Products and Chemicals Inc.", "sector": "Basic Materials"},
+    "SHW": {"name": "The Sherwin-Williams Company", "sector": "Basic Materials"},
+    "ECL": {"name": "Ecolab Inc.", "sector": "Basic Materials"},
+    "NEM": {"name": "Newmont Corporation", "sector": "Basic Materials"},
+    "FCX": {"name": "Freeport-McMoRan Inc.", "sector": "Basic Materials"},
+    "NUE": {"name": "Nucor Corporation", "sector": "Basic Materials"},
+    "DOW": {"name": "Dow Inc.", "sector": "Basic Materials"},
+    "DD": {"name": "DuPont de Nemours Inc.", "sector": "Basic Materials"},
+
+    # Communication Services
+    "GOOGL": {"name": "Alphabet Inc.", "sector": "Communication Services"},
+    "META": {"name": "Meta Platforms Inc.", "sector": "Communication Services"},
+    "NFLX": {"name": "Netflix Inc.", "sector": "Communication Services"},
+    "DIS": {"name": "The Walt Disney Company", "sector": "Communication Services"},
+    "CMCSA": {"name": "Comcast Corporation", "sector": "Communication Services"},
+    "T": {"name": "AT&T Inc.", "sector": "Communication Services"},
+    "VZ": {"name": "Verizon Communications Inc.", "sector": "Communication Services"},
+    "TMUS": {"name": "T-Mobile US Inc.", "sector": "Communication Services"},
+    "CHTR": {"name": "Charter Communications Inc.", "sector": "Communication Services"},
+    "PINS": {"name": "Pinterest Inc.", "sector": "Communication Services"},
+}

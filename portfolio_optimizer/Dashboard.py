@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 
 from src.black_scholes import calculate_option_prices
 
+from src.assets_catalog import ASSET_CATALOG, DEFAULT_ASSETS
 from src.data_loader import get_data
 from src.monte_carlo import (
     max_sharpe_portfolio,
@@ -32,8 +33,11 @@ def load_portfolio_data(
     risk_free_rate: float,
     simulations: int,
     seed: int,
+    selected_assets: tuple[str, ...],
 ):
-    prices, assets = get_data()
+    prices, assets = get_data(assets=selected_assets)
+    if len(prices) < 3:
+        raise ValueError("At least three common price observations are required.")
 
     returns = calculate_returns(
         prices
@@ -111,12 +115,20 @@ selected_page = st.sidebar.radio(
 )
 
 
-if selected_page == "Portfolio":
-
-    st.header("Portfolio Optimization")
-
+if selected_page in ("Portfolio", "Risk Management"):
     with st.sidebar:
         st.subheader("Portfolio Settings")
+
+        selected_assets = st.multiselect(
+            "Assets",
+            options=sorted(ASSET_CATALOG),
+            default=DEFAULT_ASSETS,
+            format_func=lambda ticker: (
+                f"{ticker} — {ASSET_CATALOG[ticker]['name']} "
+                f"({ASSET_CATALOG[ticker]['sector']})"
+            ),
+            key="portfolio_assets",
+        )
 
         portfolio_risk_free_rate = st.number_input(
             "Risk-Free Rate",
@@ -135,21 +147,36 @@ if selected_page == "Portfolio":
             step=1_000,
         )
 
-    (
-        prices,
-        assets,
-        returns,
-        mean_returns,
-        covariance,
-        simulation,
-        best_portfolio,
-        minimum_volatility,
-        frontier,
-    ) = load_portfolio_data(
-        risk_free_rate=portfolio_risk_free_rate,
-        simulations=int(number_of_simulations),
-        seed=42,
-    )
+    if len(selected_assets) < 2:
+        st.info("Select at least two assets to analyze a portfolio.")
+        st.stop()
+
+    try:
+        (
+            prices,
+            assets,
+            returns,
+            mean_returns,
+            covariance,
+            simulation,
+            best_portfolio,
+            minimum_volatility,
+            frontier,
+        ) = load_portfolio_data(
+            risk_free_rate=portfolio_risk_free_rate,
+            simulations=int(number_of_simulations),
+            seed=42,
+            selected_assets=tuple(selected_assets),
+        )
+    except (ValueError, KeyError, RuntimeError) as error:
+        st.error(f"Portfolio analysis failed: {error}")
+        st.stop()
+
+
+if selected_page == "Portfolio":
+
+    st.header("Portfolio Optimization")
+
     st.subheader(
         "Maximum Sharpe Portfolio"
     )
@@ -210,6 +237,8 @@ if selected_page == "Portfolio":
     maximum_sharpe_weights = pd.DataFrame(
         {
             "Asset": assets,
+            "Name": [ASSET_CATALOG[asset]["name"] for asset in assets],
+            "Sector": [ASSET_CATALOG[asset]["sector"] for asset in assets],
             "Weight": best_portfolio.weights,
         }
     )
@@ -235,6 +264,8 @@ if selected_page == "Portfolio":
             maximum_sharpe_weights[
                 [
                     "Asset",
+                    "Name",
+                    "Sector",
                     "Weight Percentage",
                 ]
             ],
@@ -280,6 +311,8 @@ if selected_page == "Portfolio":
         minimum_volatility_weights = pd.DataFrame(
             {
                 "Asset": assets,
+                "Name": [ASSET_CATALOG[asset]["name"] for asset in assets],
+                "Sector": [ASSET_CATALOG[asset]["sector"] for asset in assets],
                 "Weight":
                     minimum_volatility.weights,
             }
@@ -297,6 +330,8 @@ if selected_page == "Portfolio":
             minimum_volatility_weights[
                 [
                     "Asset",
+                    "Name",
+                    "Sector",
                     "Weight Percentage",
                 ]
             ],
